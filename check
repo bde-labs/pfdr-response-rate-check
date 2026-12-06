@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -u
+cd "$(dirname "$0")" || exit 1
+export PYTHONDONTWRITEBYTECODE=1
+fail=0
+python3 -B -m unittest discover -s tests -t . || fail=1
+expect() {
+  want=$1
+  shift
+  python3 -B -m pfdr_response_rate_check.cli "$@" >/dev/null 2>&1
+  code=$?
+  [ "$code" -eq "$want" ] || { echo "expected exit $want for: $*, got $code"; fail=1; }
+}
+expect 1 --requests samples/requests.csv --downtime samples/downtime.csv --min-notice-hours 48
+expect 1 --requests samples/requests.csv --downtime samples/downtime.csv --min-notice-hours 0
+expect 2 --requests samples/requests_bad.csv --downtime samples/downtime_bad.csv --min-notice-hours 48
+expect 2 --requests samples/requests.csv --downtime samples/downtime.csv
+expect 2 --requests samples/missing.csv --downtime samples/downtime.csv --min-notice-hours 48
+expect 2 --bogus
+if [ $fail -eq 0 ]; then echo "check: ok"; else echo "check: FAILED"; fi
+exit $fail
